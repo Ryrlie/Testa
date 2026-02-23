@@ -47,13 +47,18 @@
             padding: 40px 20px;
         }
 
-        /* 提交区设计 */
         .submit-area {
             margin-bottom: 50px;
             padding: 20px;
             border: var(--border);
             background-color: var(--card-bg);
             box-shadow: 4px 4px 0px var(--text-color);
+            transition: all 0.2s;
+        }
+        
+        .submit-area:focus-within {
+             box-shadow: 6px 6px 0px var(--text-color);
+             transform: translate(-2px, -2px);
         }
 
         textarea {
@@ -79,6 +84,10 @@
             transition: transform 0.1s;
         }
 
+        button:hover {
+            opacity: 0.9;
+        }
+
         button:active {
             transform: translateY(2px);
         }
@@ -89,7 +98,6 @@
             display: table;
         }
 
-        /* 瀑布流/卡片内容区 */
         .grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -101,6 +109,12 @@
             border: var(--border);
             padding: 20px;
             box-shadow: 3px 3px 0px rgba(0,0,0,0.1);
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         .card-title {
@@ -115,6 +129,7 @@
             font-size: 0.95rem;
             color: #333;
             margin-bottom: 15px;
+            white-space: pre-wrap;
         }
 
         .card-meta {
@@ -129,6 +144,21 @@
             padding: 2px 6px;
             border-radius: 4px;
         }
+        
+        /* 添加一个清空垃圾桶的按钮样式 */
+        .clear-btn {
+            background-color: transparent;
+            color: #888;
+            border: 1px dashed #888;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            float: left;
+            margin-top: 10px;
+        }
+        .clear-btn:hover {
+            color: red;
+            border-color: red;
+        }
 
     </style>
 </head>
@@ -141,56 +171,88 @@
 
     <div class="container">
         <div class="submit-area clearfix">
-            <textarea placeholder="把你想扔掉的废话、草稿、碎碎念丢进来吧..."></textarea>
-            <button>丢进 Trash</button>
+            <textarea id="trashInput" placeholder="把你想扔掉的废话、草稿、碎碎念丢进来吧..."></textarea>
+            <button id="clearBtn" class="clear-btn">清空所有垃圾</button>
+            <button id="throwBtn">丢进 Trash</button>
         </div>
 
-        <div class="grid">
-            <div class="card">
-                <div class="card-title">星期二的雨</div>
-                <div class="card-content">
-                    刚才下楼买咖啡，伞被风吹翻了。突然觉得挺好笑的，生活就是这样，你以为准备好了，它偏要给你捣乱。算了，咖啡还是挺好喝的。
-                </div>
-                <div class="card-meta">
-                    <span>匿名</span>
-                    <span class="tag">#日常琐事</span>
-                </div>
+        <div class="grid" id="trashGrid">
             </div>
-
-            <div class="card">
-                <div class="card-title">一段没用上的前言</div>
-                <div class="card-content">
-                    “在这庞大的数据流中，我们试图寻找某种规律，但往往只能看到一片混沌。” —— 这句话写在报告里太装了，删了，扔这里吧。
-                </div>
-                <div class="card-meta">
-                    <span>打工人007</span>
-                    <span class="tag">#废弃草稿</span>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-title">无题</div>
-                <div class="card-content">
-                    晚上睡不着，耳机里一直循环同一首日文歌。明天还有一堆事情要处理，但我现在只想发呆。
-                </div>
-                <div class="card-meta">
-                    <span>夜猫子</span>
-                    <span class="tag">#深夜矫情</span>
-                </div>
-            </div>
-
-             <div class="card">
-                <div class="card-title">灵感碎片</div>
-                <div class="card-content">
-                    如果把所有的云朵都收集起来，能不能做一张巨大的蹦床？（写小说可以用到，先记下来，大概率会忘）
-                </div>
-                <div class="card-meta">
-                    <span>脑洞机</span>
-                    <span class="tag">#灵光一闪</span>
-                </div>
-            </div>
-        </div>
     </div>
 
+    <script>
+        const button = document.getElementById('throwBtn');
+        const clearButton = document.getElementById('clearBtn');
+        const input = document.getElementById('trashInput');
+        const grid = document.getElementById('trashGrid');
+
+        // 1. 从浏览器的本地存储中读取数据，如果没有就给一个空数组 []
+        let myTrashData = JSON.parse(localStorage.getItem('myPersonalTrash')) || [];
+
+        // 2. 负责把数据变成卡片贴到页面上的函数
+        function renderCards() {
+            grid.innerHTML = ''; // 先清空展示区
+            
+            if (myTrashData.length === 0) {
+                grid.innerHTML = '<div style="color:#888; text-align:center; width:100%; grid-column: 1 / -1;">垃圾桶目前是空的。</div>';
+                return;
+            }
+
+            // 遍历所有数据，生成卡片
+            myTrashData.forEach(function(item) {
+                const newCard = document.createElement('div');
+                newCard.className = 'card';
+                newCard.innerHTML = `
+                    <div class="card-title">${item.date} ${item.time}</div>
+                    <div class="card-content">${item.text}</div>
+                    <div class="card-meta">
+                        <span>本地存档</span>
+                        <span class="tag">#私密树洞</span>
+                    </div>
+                `;
+                grid.appendChild(newCard);
+            });
+        }
+
+        // 网页一打开，先渲染一次现有的卡片
+        renderCards();
+
+        // 3. 点击“丢进 Trash”按钮的逻辑
+        button.addEventListener('click', function() {
+            const text = input.value;
+            if (text.trim() === "") {
+                alert("写点什么再扔吧！");
+                return;
+            }
+
+            // 获取当前时间
+            const now = new Date();
+            const dateStr = now.getFullYear() + '/' + (now.getMonth()+1) + '/' + now.getDate();
+            const timeStr = now.getHours() + ":" + String(now.getMinutes()).padStart(2, '0');
+
+            // 把新内容打包成一个对象，放到数组的最前面（最新的排最前）
+            myTrashData.unshift({
+                text: text,
+                date: dateStr,
+                time: timeStr
+            });
+
+            // ⭐ 核心魔法：把更新后的数组存进浏览器的本地存储里
+            localStorage.setItem('myPersonalTrash', JSON.stringify(myTrashData));
+
+            // 重新渲染页面，清空输入框
+            renderCards();
+            input.value = "";
+        });
+
+        // 4. 点击“清空所有”按钮的逻辑
+        clearButton.addEventListener('click', function() {
+            if(confirm("确定要清空所有内容吗？清空后无法恢复哦！")) {
+                myTrashData = []; // 清空数组
+                localStorage.removeItem('myPersonalTrash'); // 清空本地存储
+                renderCards(); // 重新渲染页面
+            }
+        });
+    </script>
 </body>
 </html>
